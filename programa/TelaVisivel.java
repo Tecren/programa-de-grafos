@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.HashMap;
 import java.awt.Font;
 import java.awt.Component;
 
@@ -25,11 +26,16 @@ public class TelaVisivel extends JFrame {
     private final JTextField cidadeOrigemField;
     private final JTextField codigoDestinoField;
     private final JTextField cidadeDestinoField;
+    private final JTextField kmField;
     private final DefaultTableModel modeloRotas;
     private final DefaultTableModel modeloProcessadas;
+    private final Map<String, String> mapaNoCidade;
+    private final Map<String, String> mapaCidadeNo;
 
     public TelaVisivel(Configuracao configuracao) {
         this.configuracao = configuracao;
+        this.mapaNoCidade = new HashMap<>();
+        this.mapaCidadeNo = new HashMap<>();
         setTitle("Visivel");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setResizable(false);
@@ -42,6 +48,7 @@ public class TelaVisivel extends JFrame {
         cidadeOrigemField = new JTextField(17);
         codigoDestinoField = new JTextField(8);
         cidadeDestinoField = new JTextField(17);
+        kmField = new JTextField(8);
         modeloRotas = new DefaultTableModel(new Object[]{"Codigo Origem", "Cidade Origem", "Codigo Destino", "Cidade Destino", "Distancia"}, 0) {
             public boolean isCellEditable(int row, int column) { return false; }
         };
@@ -103,7 +110,12 @@ public class TelaVisivel extends JFrame {
         linhaBuscar.add(buscarButton);
         centralizar.accept(linhaBuscar);
 
+        JPanel separador = new JPanel();
+        separador.setPreferredSize(new Dimension(900, 15));
+        centralizar.accept(separador);
+
         JPanel linhaOrigem = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 5));
+        linhaOrigem.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 8));
         JLabel codOLabel = new JLabel("Código:");
         JLabel cidOLabel = new JLabel("Cidade:");
         JLabel origemTag = new JLabel("(ORIGEM)");
@@ -117,6 +129,7 @@ public class TelaVisivel extends JFrame {
         centralizar.accept(linhaOrigem);
 
         JPanel linhaDestino = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 5));
+        linhaDestino.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 2));
         JLabel codDLabel = new JLabel("Código:");
         JLabel cidDLabel = new JLabel("Cidade:");
         JLabel destinoTag = new JLabel("(DESTINO)");
@@ -129,6 +142,13 @@ public class TelaVisivel extends JFrame {
         linhaDestino.add(destinoTag);
         centralizar.accept(linhaDestino);
 
+        JPanel linhaKM = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 5));
+        linhaKM.setBorder(BorderFactory.createEmptyBorder(0, 255, 0, 0));
+        JLabel kmLabel = new JLabel("KM:");
+        kmField.setPreferredSize(new Dimension(80, 24));
+        linhaKM.add(kmLabel);
+        linhaKM.add(kmField);
+
         JPanel addPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         JButton addButton = new JButton("+");
         addButton.setFont(new Font("Segoe UI Symbol", Font.BOLD, 20));
@@ -137,8 +157,10 @@ public class TelaVisivel extends JFrame {
         centralizar.accept(addPanel);
 
         topo.add(linhaBuscar);
+        topo.add(separador);
         topo.add(linhaOrigem);
         topo.add(linhaDestino);
+        topo.add(linhaKM);
         topo.add(addPanel);
 
         JTable tabelaRotas = new JTable(modeloRotas);
@@ -150,12 +172,21 @@ public class TelaVisivel extends JFrame {
         titulo1.setFont(new Font("Segoe UI", Font.BOLD, 16));
         titulo1.setAlignmentX(Component.CENTER_ALIGNMENT);
 
+        JButton processarButton = new JButton("Processar");
+        JButton salvarButton = new JButton("Salvar");
+        Dimension botTam = new Dimension(120, 32);
+        salvarButton.setPreferredSize(botTam);
+        processarButton.setPreferredSize(botTam);
+        JPanel botoesTabela1 = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 5));
+        botoesTabela1.add(processarButton);
+        botoesTabela1.add(salvarButton);
+
         JTable tabelaProcessadas = new JTable(modeloProcessadas);
         configurarCentralizacao(tabelaProcessadas);
         JScrollPane scrollProcessadas = new JScrollPane(tabelaProcessadas);
         scrollProcessadas.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
 
-        JLabel titulo2 = new JLabel("Entradas Automáticas");
+        JLabel titulo2 = new JLabel("Processamento Automático");
         titulo2.setFont(new Font("Segoe UI", Font.BOLD, 16));
         titulo2.setAlignmentX(Component.CENTER_ALIGNMENT);
 
@@ -164,28 +195,19 @@ public class TelaVisivel extends JFrame {
         centro.add(Box.createVerticalStrut(5));
         centro.add(titulo1);
         centro.add(scrollRotas);
+        centro.add(botoesTabela1);
         centro.add(Box.createVerticalStrut(8));
         centro.add(titulo2);
         centro.add(scrollProcessadas);
 
-        JButton salvarButton = new JButton("Salvar");
-        JButton processarButton = new JButton("Processar");
-        Dimension botTam = new Dimension(120, 32);
-        salvarButton.setPreferredSize(botTam);
-        processarButton.setPreferredSize(botTam);
-        JPanel botoes = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 10));
-        botoes.add(salvarButton);
-        botoes.add(processarButton);
-
         raiz.add(topo, BorderLayout.NORTH);
         raiz.add(centro, BorderLayout.CENTER);
-        raiz.add(botoes, BorderLayout.SOUTH);
         getContentPane().add(raiz);
 
-        buscarButton.addActionListener(e -> escolherArquivoRota());
+        buscarButton.addActionListener(e -> processarArquivoRota());
         addButton.addActionListener(e -> adicionarLinha());
-        processarButton.addActionListener(e -> processarDistancias());
-        salvarButton.addActionListener(e -> salvarTabelas());
+        processarButton.addActionListener(e -> processarGrafoManual());
+        salvarButton.addActionListener(e -> salvarGrafoManual());
     }
 
 
@@ -199,84 +221,242 @@ public class TelaVisivel extends JFrame {
         ((DefaultTableCellRenderer) header.getDefaultRenderer()).setHorizontalAlignment(SwingConstants.CENTER);
     }
 
-    private void escolherArquivoRota() {
-        File base = new File(configuracao.getBaseDirPath());
-        JFileChooser chooser = new JFileChooser(base);
-        chooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
-        int r = chooser.showOpenDialog(this);
-        if (r == JFileChooser.APPROVE_OPTION && chooser.getSelectedFile() != null) {
-            rotaField.setText(chooser.getSelectedFile().getAbsolutePath());
-        }
-    }
-
-    private void adicionarLinha() {
-        String co = codigoOrigemField.getText().trim();
-        String ciod = cidadeOrigemField.getText().trim();
-        String cd = codigoDestinoField.getText().trim();
-        String cidd = cidadeDestinoField.getText().trim();
-        if (co.isEmpty() || cd.isEmpty()) return;
-        modeloRotas.addRow(new Object[]{co, ciod, cd, cidd, ""});
-        codigoOrigemField.setText("");
-        cidadeOrigemField.setText("");
-        codigoDestinoField.setText("");
-        cidadeDestinoField.setText("");
-    }
-
-    private void processarDistancias() {
+    private void processarArquivoRota() {
         String caminho = rotaField.getText().trim();
-        if (caminho.isEmpty()) return;
+        if (caminho.isEmpty()) {
+            File base = new File(configuracao.getBaseDirPath());
+            JFileChooser chooser = new JFileChooser(base);
+            chooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
+            int r = chooser.showOpenDialog(this);
+            if (r == JFileChooser.APPROVE_OPTION && chooser.getSelectedFile() != null) {
+                caminho = chooser.getSelectedFile().getAbsolutePath();
+                rotaField.setText(caminho);
+            } else {
+                return;
+            }
+        }
+
         LeitorDeArquivos leitor = new LeitorDeArquivos(caminho, configuracao.getProcessadoDirPath(), configuracao.getNaoProcessadoDirPath());
         Map<String, Map<String, Integer>> grafo;
         try {
             grafo = leitor.construirGrafo();
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, "Arquivo invalido: " + ex.getMessage());
+            JOptionPane.showMessageDialog(this, "Arquivo inválido: " + ex.getMessage(), "Erro", JOptionPane.ERROR_MESSAGE);
             return;
         }
+
+        modeloProcessadas.setRowCount(0);
+
+        List<String> nos = new ArrayList<>(grafo.keySet());
+        Collections.sort(nos);
         Dijkstra d = new Dijkstra();
+        for (int i = 0; i < nos.size(); i++) {
+            for (int j = i + 1; j < nos.size(); j++) {
+                String a = nos.get(i);
+                String b = nos.get(j);
+                ResultadoCaminho rc = d.calcularMenorCaminho(grafo, a, b);
+                if (rc.encontrado()) {
+                    modeloProcessadas.addRow(new Object[]{a, b, rc.distanciaTotal()});
+                }
+            }
+        }
+
+        JOptionPane.showMessageDialog(this, "Arquivo processado com sucesso!", "Sucesso", JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    private void adicionarLinha() {
+        String codOrigem = codigoOrigemField.getText().trim().toUpperCase();
+        String cidOrigem = cidadeOrigemField.getText().trim();
+        String codDestino = codigoDestinoField.getText().trim().toUpperCase();
+        String cidDestino = cidadeDestinoField.getText().trim();
+        String kmTexto = kmField.getText().trim();
+
+        if (codOrigem.isEmpty() || cidOrigem.isEmpty() || codDestino.isEmpty() || cidDestino.isEmpty() || kmTexto.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Todos os campos devem ser preenchidos!", "Erro de Validação", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        int km;
+        try {
+            km = Integer.parseInt(kmTexto);
+            if (km <= 0) {
+                JOptionPane.showMessageDialog(this, "O valor de KM deve ser um número positivo!", "Erro de Validação", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(this, "O valor de KM deve ser um número válido!", "Erro de Validação", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        if (mapaNoCidade.containsKey(codOrigem) && !mapaNoCidade.get(codOrigem).equals(cidOrigem)) {
+            JOptionPane.showMessageDialog(this, 
+                "O código '" + codOrigem + "' já está associado à cidade '" + mapaNoCidade.get(codOrigem) + "'!", 
+                "Erro de Validação", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        if (mapaNoCidade.containsKey(codDestino) && !mapaNoCidade.get(codDestino).equals(cidDestino)) {
+            JOptionPane.showMessageDialog(this, 
+                "O código '" + codDestino + "' já está associado à cidade '" + mapaNoCidade.get(codDestino) + "'!", 
+                "Erro de Validação", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        if (mapaCidadeNo.containsKey(cidOrigem) && !mapaCidadeNo.get(cidOrigem).equals(codOrigem)) {
+            JOptionPane.showMessageDialog(this, 
+                "A cidade '" + cidOrigem + "' já está associada ao código '" + mapaCidadeNo.get(cidOrigem) + "'!", 
+                "Erro de Validação", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        if (mapaCidadeNo.containsKey(cidDestino) && !mapaCidadeNo.get(cidDestino).equals(codDestino)) {
+            JOptionPane.showMessageDialog(this, 
+                "A cidade '" + cidDestino + "' já está associada ao código '" + mapaCidadeNo.get(cidDestino) + "'!", 
+                "Erro de Validação", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        modeloRotas.addRow(new Object[]{codOrigem, cidOrigem, codDestino, cidDestino, km});
+
+        mapaNoCidade.put(codOrigem, cidOrigem);
+        mapaNoCidade.put(codDestino, cidDestino);
+        mapaCidadeNo.put(cidOrigem, codOrigem);
+        mapaCidadeNo.put(cidDestino, codDestino);
+
+        codigoOrigemField.setText("");
+        cidadeOrigemField.setText("");
+        codigoDestinoField.setText("");
+        cidadeDestinoField.setText("");
+        kmField.setText("");
+    }
+
+    private void processarGrafoManual() {
+        if (modeloRotas.getRowCount() == 0) {
+            JOptionPane.showMessageDialog(this, "Não há dados na tabela para processar!", "Aviso", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        Map<String, Map<String, Integer>> grafo = new HashMap<>();
         for (int i = 0; i < modeloRotas.getRowCount(); i++) {
-            String origem = String.valueOf(modeloRotas.getValueAt(i, 0));
-            String destino = String.valueOf(modeloRotas.getValueAt(i, 2));
-            ResultadoCaminho r = d.calcularMenorCaminho(grafo, origem, destino);
-            if (r.encontrado()) {
-                modeloRotas.setValueAt(r.distanciaTotal(), i, 4);
+            String codOrigem = String.valueOf(modeloRotas.getValueAt(i, 0));
+            String codDestino = String.valueOf(modeloRotas.getValueAt(i, 2));
+            int distancia = Integer.parseInt(String.valueOf(modeloRotas.getValueAt(i, 4)));
+
+            grafo.computeIfAbsent(codOrigem, k -> new HashMap<>()).put(codDestino, distancia);
+            grafo.computeIfAbsent(codDestino, k -> new HashMap<>()).put(codOrigem, distancia);
+        }
+
+        List<String> cidades = new ArrayList<>(mapaCidadeNo.keySet());
+        Collections.sort(cidades);
+
+        if (cidades.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Não há cidades disponíveis!", "Aviso", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        JComboBox<String> comboOrigem = new JComboBox<>(cidades.toArray(new String[0]));
+        JComboBox<String> comboDestino = new JComboBox<>(cidades.toArray(new String[0]));
+
+        JPanel panel = new JPanel();
+        panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
+        panel.add(new JLabel("Cidade de Origem:"));
+        panel.add(comboOrigem);
+        panel.add(Box.createVerticalStrut(10));
+        panel.add(new JLabel("Cidade de Destino:"));
+        panel.add(comboDestino);
+
+        int result = JOptionPane.showConfirmDialog(this, panel, "Selecione Origem e Destino", 
+            JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+
+        if (result == JOptionPane.OK_OPTION) {
+            String cidadeOrigem = (String) comboOrigem.getSelectedItem();
+            String cidadeDestino = (String) comboDestino.getSelectedItem();
+
+            String codOrigem = mapaCidadeNo.get(cidadeOrigem);
+            String codDestino = mapaCidadeNo.get(cidadeDestino);
+
+            Dijkstra d = new Dijkstra();
+            ResultadoCaminho rc = d.calcularMenorCaminho(grafo, codOrigem, codDestino);
+
+            if (rc.encontrado()) {
+                StringBuilder mensagem = new StringBuilder();
+                mensagem.append("Menor caminho encontrado!\n\n");
+                mensagem.append("De: ").append(cidadeOrigem).append(" (").append(codOrigem).append(")\n");
+                mensagem.append("Para: ").append(cidadeDestino).append(" (").append(codDestino).append(")\n\n");
+                mensagem.append("Caminho: ");
+                for (int i = 0; i < rc.caminho().size(); i++) {
+                    String codigo = rc.caminho().get(i);
+                    String nomeCidade = mapaNoCidade.getOrDefault(codigo, codigo);
+                    mensagem.append(nomeCidade).append(" (").append(codigo).append(")");
+                    if (i < rc.caminho().size() - 1) {
+                        mensagem.append(" → ");
+                    }
+                }
+                mensagem.append("\n\nDistância Total: ").append(rc.distanciaTotal()).append(" km");
+
+                JOptionPane.showMessageDialog(this, mensagem.toString(), "Resultado", JOptionPane.INFORMATION_MESSAGE);
             } else {
-                modeloRotas.setValueAt("", i, 4);
+                JOptionPane.showMessageDialog(this, "Não há caminho entre as cidades selecionadas!", 
+                    "Resultado", JOptionPane.WARNING_MESSAGE);
             }
         }
     }
 
-    private void salvarTabelas() {
-        Path base = Paths.get(configuracao.getBaseDirPath());
-        try { Files.createDirectories(base); } catch (IOException ignored) {}
-
-        Path arquivo1 = base.resolve("tabela_rotas_1.txt");
-        Path arquivo2 = base.resolve("tabela_rotas_2.txt");
-
-        List<String> linhas1 = new ArrayList<>();
-        for (int i = 0; i < modeloRotas.getRowCount(); i++) {
-            Object a = modeloRotas.getValueAt(i, 0);
-            Object b = modeloRotas.getValueAt(i, 1);
-            Object c = modeloRotas.getValueAt(i, 2);
-            Object d = modeloRotas.getValueAt(i, 3);
-            Object e = modeloRotas.getValueAt(i, 4);
-            linhas1.add(String.join(";", String.valueOf(a), String.valueOf(b), String.valueOf(c), String.valueOf(d), String.valueOf(e)));
+    private void salvarGrafoManual() {
+        if (modeloRotas.getRowCount() == 0) {
+            JOptionPane.showMessageDialog(this, "Não há dados na tabela para salvar!", "Aviso", JOptionPane.WARNING_MESSAGE);
+            return;
         }
 
-        List<String> linhas2 = new ArrayList<>();
-        for (int i = 0; i < modeloProcessadas.getRowCount(); i++) {
-            Object a = modeloProcessadas.getValueAt(i, 0);
-            Object b = modeloProcessadas.getValueAt(i, 1);
-            Object c = modeloProcessadas.getValueAt(i, 2);
-            linhas2.add(String.join(";", String.valueOf(a), String.valueOf(b), String.valueOf(c)));
+        List<String> linhas = new ArrayList<>();
+
+        Map<String, String> nosUnicos = new HashMap<>();
+        long somaPesos = 0;
+        List<String> conexoes = new ArrayList<>();
+        List<String> pesos = new ArrayList<>();
+
+        for (int i = 0; i < modeloRotas.getRowCount(); i++) {
+            String codOrigem = String.valueOf(modeloRotas.getValueAt(i, 0));
+            String cidOrigem = String.valueOf(modeloRotas.getValueAt(i, 1));
+            String codDestino = String.valueOf(modeloRotas.getValueAt(i, 2));
+            String cidDestino = String.valueOf(modeloRotas.getValueAt(i, 3));
+            int distancia = Integer.parseInt(String.valueOf(modeloRotas.getValueAt(i, 4)));
+
+            nosUnicos.put(codOrigem, cidOrigem);
+            nosUnicos.put(codDestino, cidDestino);
+
+            conexoes.add("01" + codOrigem + "=" + codDestino);
+            pesos.add("02" + codOrigem + ";" + codDestino + "=" + distancia);
+            somaPesos += distancia;
+        }
+
+        String header = String.format("00%02d%05d", nosUnicos.size(), somaPesos);
+        linhas.add(header);
+
+        linhas.addAll(conexoes);
+        linhas.addAll(pesos);
+
+        String trailer = String.format("09RC=%02d;RP=%02d;%04d", conexoes.size(), pesos.size(), somaPesos);
+        linhas.add(trailer);
+
+        Path base = Paths.get(configuracao.getBaseDirPath());
+        try {
+            Files.createDirectories(base);
+        } catch (IOException ignored) {}
+
+        int num = 1;
+        Path arquivo;
+        while (true) {
+            arquivo = base.resolve(String.format("rota%02d.txt", num));
+            if (!Files.exists(arquivo)) {
+                break;
+            }
+            num++;
         }
 
         try {
-            Files.write(arquivo1, linhas1);
-            Files.write(arquivo2, linhas2);
-            JOptionPane.showMessageDialog(this, "Arquivos salvos:\n" + arquivo1 + "\n" + arquivo2);
+            Files.write(arquivo, linhas);
+            JOptionPane.showMessageDialog(this, "Arquivo salvo com sucesso:\n" + arquivo, "Sucesso", JOptionPane.INFORMATION_MESSAGE);
         } catch (IOException ex) {
-            JOptionPane.showMessageDialog(this, "Erro ao salvar: " + ex.getMessage());
+            JOptionPane.showMessageDialog(this, "Erro ao salvar arquivo: " + ex.getMessage(), "Erro", JOptionPane.ERROR_MESSAGE);
         }
     }
 
